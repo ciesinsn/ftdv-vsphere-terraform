@@ -22,9 +22,13 @@ data "vsphere_network" "portgroup" {
 # 2. Give each node a stable name, ordinal, management IP, and manual NAT ID.
 # The same map keys connect all per-node resources throughout this file.
 locals {
+  node_name_prefix  = format("%s-%d", var.name_prefix, var.deployment_number)
+  cluster_name      = format("ftd-%d-cluster", var.deployment_number)
+  control_node_name = format("%s-%02d", local.node_name_prefix, 1)
+
   nodes = {
     for n in range(var.desired_nodes) :
-    format("%s-%02d", var.name_prefix, n + 1) => {
+    format("%s-%02d", local.node_name_prefix, n + 1) => {
       ordinal = n + 1
       mgmt_ip = cidrhost(var.management_cidr, var.management_first_host + n)
       # Stable name and address for scale-out. Never renumber surviving nodes.
@@ -248,7 +252,7 @@ data "fmc_device" "cluster_node" {
 
 data "fmc_device_physical_interface" "cluster_control_link" {
   count     = var.enable_ftd_cluster ? 1 : 0
-  device_id = data.fmc_device.cluster_node[format("%s-%02d", var.name_prefix, 1)].id
+  device_id = data.fmc_device.cluster_node[local.control_node_name].id
   name      = var.ftd_cluster_ccl_interface
 }
 
@@ -279,9 +283,9 @@ resource "fmc_device_cluster" "ftdv" {
   count      = var.enable_ftd_cluster ? 1 : 0
   depends_on = [terraform_data.cluster_deployment_wait]
 
-  name                          = var.ftd_cluster_name
+  name                          = local.cluster_name
   cluster_key                   = var.ftd_cluster_key
-  control_node_device_id        = data.fmc_device.cluster_node[format("%s-%02d", var.name_prefix, 1)].id
+  control_node_device_id        = data.fmc_device.cluster_node[local.control_node_name].id
   control_node_interface_id     = data.fmc_device_physical_interface.cluster_control_link[0].id
   control_node_interface_name   = var.ftd_cluster_ccl_interface
   control_node_interface_type   = data.fmc_device_physical_interface.cluster_control_link[0].type

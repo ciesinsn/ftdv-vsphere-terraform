@@ -48,7 +48,8 @@ portgroups = {
 }
 
 desired_nodes       = 2
-name_prefix         = "ftdv-lab"
+name_prefix         = "ftdv"
+deployment_number   = 1 # Choose a unique number for this deployment.
 management_cidr     = "192.168.10.0/24"
 management_first_host = 11
 management_gateway  = "192.168.10.1"
@@ -70,7 +71,6 @@ scc_performance_tier        = "FTDv30" # choose an entitled virtual license tier
 
 # Private-cloud FTD cluster. Replace example networks and set a secret key before enabling.
 enable_ftd_cluster        = false
-ftd_cluster_name          = "ftdv-cluster"
 ftd_cluster_key           = null
 ftd_cluster_ccl_interface = "Ethernet0/2" # verify this is the FTD interface attached to the CCL port group
 ftd_cluster_vtep_cidr     = "192.0.2.0/27" # example only: replace with the dedicated CCL subnet

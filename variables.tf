@@ -90,8 +90,17 @@ variable "desired_nodes" {
   }
 }
 variable "name_prefix" {
-  type    = string
-  default = "ftdv-lab"
+  description = "Prefix for FTD node names; the deployment number and node ordinal follow it."
+  type        = string
+  default     = "ftdv"
+}
+variable "deployment_number" {
+  description = "Non-negative integer that distinguishes the FTD nodes and cluster for this deployment."
+  type        = number
+  validation {
+    condition     = var.deployment_number >= 0 && floor(var.deployment_number) == var.deployment_number
+    error_message = "deployment_number must be a non-negative integer."
+  }
 }
 variable "management_cidr" {
   type    = string
@@ -166,11 +175,6 @@ variable "enable_ftd_cluster" {
   description = "Create and manage a private-cloud FTDv cluster in cdFMC."
   type        = bool
   default     = false
-}
-variable "ftd_cluster_name" {
-  description = "Name for the FTDv cluster in cdFMC."
-  type        = string
-  default     = "ftdv-cluster"
 }
 variable "ftd_cluster_key" {
   description = "Secret authentication key for cluster control traffic."
