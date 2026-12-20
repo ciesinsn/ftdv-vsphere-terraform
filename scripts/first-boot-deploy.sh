@@ -25,6 +25,11 @@ if [[ -f "$marker_file" ]]; then
   exit 0
 fi
 
+# Update the checked-out branch without creating a merge commit. The trust
+# exception applies only to this Git command, not the system-wide Git config.
+echo "Updating the workshop repository."
+GIT_TERMINAL_PROMPT=0 git -c safe.directory="$lab_dir" pull --ff-only
+
 if [[ ! -f "$session_file" || ! -r "$session_file" ]]; then
   echo "Cannot read $session_file; ensure /dcloud is mounted before starting." >&2
   exit 1
