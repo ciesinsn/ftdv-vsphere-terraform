@@ -277,11 +277,41 @@ resource "terraform_data" "cluster_deployment_wait" {
   }
 }
 
+# On destroy, Terraform reverses dependencies: remove the cluster first, then
+# run this wait while the VMs and their cdFMC device IDs still exist.
+resource "terraform_data" "cluster_destroy_wait" {
+  count = var.enable_ftd_cluster ? 1 : 0
+
+  input = {
+    fmc_url       = var.fmc_url
+    fmc_token     = var.fmc_api_token
+    fmc_insecure  = tostring(var.fmc_insecure)
+    device_ids    = jsonencode([for name, node in local.nodes : data.fmc_device.cluster_node[name].id if node.ordinal <= var.ftd_cluster_members])
+    timeout       = tostring(var.fmc_deployment_timeout_seconds)
+    quiet_seconds = tostring(var.fmc_destroy_deployment_quiet_seconds)
+    script        = abspath("${path.module}/scripts/wait-for-fmc-deployment.py")
+  }
+
+  provisioner "local-exec" {
+    when    = destroy
+    command = "python3 \"$FMC_WAIT_SCRIPT\""
+    environment = {
+      FMC_URL           = self.input.fmc_url
+      FMC_TOKEN         = self.input.fmc_token
+      FMC_INSECURE      = self.input.fmc_insecure
+      FMC_DEVICE_IDS    = self.input.device_ids
+      FMC_TIMEOUT       = self.input.timeout
+      FMC_QUIET_SECONDS = self.input.quiet_seconds
+      FMC_WAIT_SCRIPT   = self.input.script
+    }
+  }
+}
+
 # 10. Create or update the cluster. Node 01 is the initial control node;
 # ftd_cluster_members selects the numbered nodes that join it.
 resource "fmc_device_cluster" "ftdv" {
   count      = var.enable_ftd_cluster ? 1 : 0
-  depends_on = [terraform_data.cluster_deployment_wait]
+  depends_on = [terraform_data.cluster_deployment_wait, terraform_data.cluster_destroy_wait]
 
   name                          = local.cluster_name
   cluster_key                   = var.ftd_cluster_key

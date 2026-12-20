@@ -57,6 +57,9 @@ def main():
     timeout = int(os.environ["FMC_TIMEOUT"])
     if timeout <= 0:
         raise ValueError("FMC_TIMEOUT must be positive")
+    quiet_seconds = int(os.environ.get("FMC_QUIET_SECONDS", "0"))
+    if quiet_seconds < 0 or quiet_seconds >= timeout:
+        raise ValueError("FMC_QUIET_SECONDS must be non-negative and less than FMC_TIMEOUT")
     context = ssl._create_unverified_context() if os.environ.get("FMC_INSECURE") == "true" else ssl.create_default_context()
     deadline = time.monotonic() + timeout
 
@@ -86,6 +89,7 @@ def main():
             offset = next_offset
 
     last = None
+    quiet_since = None
     while time.monotonic() < deadline:
         try:
             managers = list(pages("/v1/inventory/managers", {"q": "deviceType:CDFMC"}))
@@ -106,17 +110,27 @@ def main():
                     if device["deviceUUID"] in ids:
                         busy.add(device["deviceUUID"])
             if not busy:
-                print("cdFMC reports no active deployment for the selected cluster devices.", flush=True)
-                return
+                if quiet_since is None:
+                    quiet_since = time.monotonic()
+                    if quiet_seconds:
+                        print(f"No active deployment; waiting for {quiet_seconds} quiet seconds before continuing.", flush=True)
+                if time.monotonic() - quiet_since >= quiet_seconds:
+                    print("cdFMC reports no active deployment for the selected cluster devices.", flush=True)
+                    return
+                time.sleep(max(0, min(10, deadline - time.monotonic(), quiet_seconds - (time.monotonic() - quiet_since))))
+                continue
+            quiet_since = None
             state = ", ".join(sorted(busy))
             if state != last:
                 print(f"Waiting for cdFMC deployments on device IDs: {state}", flush=True)
                 last = state
         except HTTPError as exc:
+            quiet_since = None
             if exc.code != 429 and exc.code < 500:
                 raise RuntimeError(f"cdFMC API request failed with HTTP {exc.code}") from None
             last = f"HTTP {exc.code}"
         except (URLError, TimeoutError) as exc:
+            quiet_since = None
             last = type(exc).__name__
         time.sleep(max(0, min(10, deadline - time.monotonic())))
     raise TimeoutError(f"Timed out waiting for cdFMC deployments (last status: {last})")

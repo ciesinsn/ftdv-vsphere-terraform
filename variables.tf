@@ -46,6 +46,16 @@ variable "fmc_deployment_timeout_seconds" {
   }
 }
 
+variable "fmc_destroy_deployment_quiet_seconds" {
+  description = "Continuous time without an active deployment before allowing VM deletion after cluster removal."
+  type        = number
+  default     = 120
+  validation {
+    condition     = var.fmc_destroy_deployment_quiet_seconds >= 1 && floor(var.fmc_destroy_deployment_quiet_seconds) == var.fmc_destroy_deployment_quiet_seconds && var.fmc_destroy_deployment_quiet_seconds < var.fmc_deployment_timeout_seconds
+    error_message = "fmc_destroy_deployment_quiet_seconds must be a positive integer less than fmc_deployment_timeout_seconds."
+  }
+}
+
 # Existing vSphere inventory and OVF networking
 variable "datacenter" {
   type = string
