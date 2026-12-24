@@ -84,6 +84,10 @@ PY
 # API call before starting the apply. The helper never prints credentials.
 python3 "$lab_dir/scripts/wait-for-vcenter.py"
 
+# A targeted plan initializes the actual vSphere provider, including PBM.
+# It is read-only and does not retry an apply that may have made changes.
+python3 "$lab_dir/scripts/wait-for-vsphere-provider.py"
+
 # Terraform must already be initialized in this directory by the lab image.
 terraform apply -auto-approve -var='desired_nodes=2' -var='ftd_cluster_members=2'
 touch "$marker_file"
